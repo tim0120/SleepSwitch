@@ -1,29 +1,34 @@
-# SleepSwitch
+# <img src="Resources/AppIcon.png" alt="Mint computer with open eyes" width="72" height="72" align="middle"> SleepSwitch
 
-<img src="Resources/AppIcon.png" alt="SleepSwitch moon icon" width="96" height="96">
-
-A tiny, free macOS menu bar app that switches system sleep on and off, including lid-triggered sleep on supported Macs. Useful for long-running jobs when you close your MacBook.
+Keep your Mac awake for a long-running job, then let it sleep again from the menu bar. SleepSwitch also controls lid-triggered sleep on supported MacBooks.
 
 [Download the Mac app](https://github.com/tim0120/SleepSwitch/releases/latest) · [Report an issue](https://github.com/tim0120/SleepSwitch/issues) · [MIT license](LICENSE)
 
 **macOS 14 Sonoma or later · Apple Silicon and Intel · No dependencies**
 
+<img src="Resources/MenuBar.png" alt="Sleep blocked shows a solid computer with open eyes. Sleep allowed shows an outlined computer with closed eyes. Both are shown in light and dark menu bars." width="452">
+
+**Option-click** the computer to toggle sleep blocking. Click normally to open the menu.
+
 ## Install
 
 1. Download `SleepSwitch-<version>-universal.dmg` from [Releases](https://github.com/tim0120/SleepSwitch/releases/latest). A ZIP is also available.
 2. Open the DMG and drag **SleepSwitch.app** onto **Applications**. For a ZIP, extract it and move the app into Applications.
-3. Open SleepSwitch. Look for its moon icon in the menu bar.
+3. Open SleepSwitch. Look for a small computer in the menu bar.
 
-The first public release is **ad hoc signed and not notarized by Apple**. macOS may block its first launch. If you trust the release, attempt to open it, then go to **System Settings → Privacy & Security → Open Anyway**. See [Apple's instructions](https://support.apple.com/en-us/102445). Developer ID signing and notarization are supported by the release scripts for future releases.
+The current download uses an **ad hoc signature** and **has not been notarized by Apple**. macOS may block its first launch. If you trust the release, attempt to open it, then go to **System Settings → Privacy & Security → Open Anyway**. See [Apple's instructions](https://support.apple.com/en-us/102445).
 
 You can also [build from source](#build-from-source). `SHA256SUMS.txt` accompanies each download so you can verify the downloaded files with `shasum -a 256 -c SHA256SUMS.txt` when both packages are in the same folder.
 
 ## Use
 
-- Click the menu bar icon, then **Block Sleep** or **Restore Normal Sleep**.
-- Press **Control–Option–Command–S** to toggle from anywhere.
-- The menu reads the actual system setting whenever you open it, including changes made outside SleepSwitch.
-- A moon indicates normal sleep, a crossed moon indicates blocked sleep, and a dot indicates an unavailable status. An unavailable status disables toggling.
+- Choose **Block Sleep** or **Restore Normal Sleep** from the menu, or press **Control–Option–Command–S** from anywhere.
+- While sleep is blocked, choose **Remind Me in an Hour**. SleepSwitch checks the setting again in an hour and shows a single alert only if sleep is still blocked. The reminder never changes power settings.
+- The menu shows **Cancel Reminder** with the scheduled time. Restoring normal sleep or quitting SleepSwitch also cancels the reminder.
+- A **solid screen with open eyes** means sleep is blocked. An **outlined screen with closed eyes** means the Mac is allowed to sleep.
+- The eyes blink once when the setting changes. With Reduce Motion enabled, the icon switches instantly.
+- Hover over the computer to read the setting. SleepSwitch checks it at launch, when the Mac wakes, when you open the menu, and when you toggle sleep.
+- Three dots indicate the initial status check. While a change is pending, the last known face stays visible. A question mark means SleepSwitch couldn't read the setting, so toggling is disabled.
 
 Changing the setting requires administrator authentication. The app first tries a noninteractive `sudo` command; without the optional passwordless rule, it shows the macOS administrator prompt. SleepSwitch needs no Accessibility permission and contains no analytics, updater, or network requests.
 
@@ -86,7 +91,7 @@ cd SleepSwitch
 open build/SleepSwitch.app
 ```
 
-The status tests need no third-party packages or full Xcode installation. Build both CPU architectures with `./Scripts/build-app.sh universal`. Create the release DMG, ZIP, and checksums with `./Scripts/package-release.sh`. See [release instructions](Docs/RELEASING.md) for signing and notarization.
+The status and reminder tests need no third-party packages or full Xcode installation. Build both CPU architectures with `./Scripts/build-app.sh universal`. Create the release DMG, ZIP, and checksums with `./Scripts/package-release.sh`. See [release instructions](Docs/RELEASING.md) for signing and notarization.
 
 The built app supports a read-only diagnostic:
 

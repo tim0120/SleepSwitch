@@ -6,7 +6,8 @@
 
    ```sh
    codesign --verify --strict --verbose=2 build/SleepSwitch.app
-   lipo -archs build/SleepSwitch.app/Contents/MacOS/SleepSwitch
+   lipo build/SleepSwitch.app/Contents/MacOS/SleepSwitch -verify_arch arm64
+   lipo build/SleepSwitch.app/Contents/MacOS/SleepSwitch -verify_arch x86_64
    build/SleepSwitch.app/Contents/MacOS/SleepSwitch --status
    hdiutil verify dist/SleepSwitch-<version>-universal.dmg
    ```
@@ -34,3 +35,5 @@ The app icon and menu bar icon use the same vector drawing in `Sources/SleepSwit
 ```sh
 ./Scripts/generate-icon.sh
 ```
+
+Check `build/MenuIcon-preview.png` for all four states at 18 points and enlarged on light and dark backgrounds.

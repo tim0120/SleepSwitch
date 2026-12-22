@@ -24,3 +24,40 @@ for (input, expected, scenario) in cases {
     }
 }
 print("Passed \(cases.count) sleep-status checks without changing power settings.")
+
+// Advance a simulated clock without waiting an hour or touching pmset.
+let start = Date(timeIntervalSinceReferenceDate: 100_000)
+let early = start.addingTimeInterval(3_599)
+let due = start.addingTimeInterval(3_600)
+let late = due.addingTimeInterval(60)
+let unreadable = SleepStatus.unknown("read failed")
+var reminder = SleepReminder()
+precondition(!reminder.shouldRemind(for: .blocked, now: late), "Opt-in only")
+for status in [SleepStatus.normal, unreadable] {
+    reminder.schedule(if: status, now: start)
+    precondition(reminder.deadline == nil, "Only confirmed blocking can start a reminder")
+}
+
+reminder.schedule(if: .blocked, now: start)
+precondition(reminder.deadline == due, "Deadline must be exactly one hour from the click")
+precondition(!reminder.shouldRemind(for: .blocked, now: early), "Never remind early")
+precondition(!reminder.shouldRemind(for: unreadable, now: early), "No alert on a transient read failure")
+precondition(reminder.deadline == due, "Refreshes must not move the deadline")
+precondition(reminder.shouldRemind(for: .blocked, now: due), "Remind if still blocked")
+precondition(reminder.deadline == nil && !reminder.shouldRemind(for: .blocked, now: late), "Only once")
+
+for status in [SleepStatus.normal, unreadable] {
+    reminder.schedule(if: .blocked, now: start)
+    precondition(!reminder.shouldRemind(for: status, now: due), "Require positive confirmation at delivery")
+    precondition(reminder.deadline == nil, "Do not deliver a stale reminder later")
+}
+reminder.schedule(if: .blocked, now: start)
+precondition(!reminder.shouldRemind(for: .normal, now: early), "Restoring sleep cancels the reminder")
+precondition(!reminder.shouldRemind(for: .blocked, now: due), "Reblocking must not revive it")
+reminder.schedule(if: .blocked, now: start)
+reminder.cancel()
+precondition(!reminder.shouldRemind(for: .blocked, now: due), "Respect manual cancellation")
+reminder.schedule(if: .blocked, now: start)
+precondition(reminder.shouldRemind(for: .blocked, now: late), "Handle a delayed timer or wake")
+precondition(!reminder.shouldRemind(for: .blocked, now: late), "Wake and timer cannot both notify")
+print("Passed reminder scheduling, delivery, suppression, and cancellation checks.")

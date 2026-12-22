@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Test sleep status parsing
+      - name: Test sleep status and reminders
         run: ./Scripts/test.sh
       - name: Check script syntax
         run: |
@@ -29,7 +29,8 @@ jobs:
         run: ./Scripts/package-release.sh
       - name: Verify app and read status
         run: |
-          lipo build/SleepSwitch.app/Contents/MacOS/SleepSwitch -verify_arch arm64 x86_64
+          lipo build/SleepSwitch.app/Contents/MacOS/SleepSwitch -verify_arch arm64
+          lipo build/SleepSwitch.app/Contents/MacOS/SleepSwitch -verify_arch x86_64
           codesign --verify --strict --verbose=2 build/SleepSwitch.app
           if status_output="$(build/SleepSwitch.app/Contents/MacOS/SleepSwitch --status 2>&1)"; then
             printf '%s\n' "$status_output"

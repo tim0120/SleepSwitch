@@ -41,32 +41,40 @@ struct GenerateIcon {
                    ending: NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.15, alpha: 1))!
             .draw(in: tile, angle: -90)
         let mint = NSColor(calibratedRed: 0.67, green: 0.92, blue: 0.86, alpha: 1)
-        SleepSwitchIcon.image(size: 774, blocked: true, color: mint, template: false)
-            .draw(in: NSRect(x: 125, y: 125, width: 774, height: 774))
+        SleepSwitchIcon.blocked.image(size: 684, color: mint, template: false)
+            .draw(in: NSRect(x: 170, y: 170, width: 684, height: 684))
         return bitmap.representation(using: .png, properties: [:])!
     }
 
     @MainActor
     static func menuPreview() throws -> Data {
-        let bitmap = bitmap(width: 720, height: 320)
+        let states: [(String, SleepSwitchIcon)] = [
+            ("Sleep blocked", .blocked), ("Sleep allowed", .normal),
+            ("Checking", .checking), ("Unavailable", .unknown)
+        ]
+        let width = 180 * states.count
+        let bitmap = bitmap(width: width, height: 264)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSColor(calibratedWhite: 0.96, alpha: 1).setFill()
-        NSRect(x: 0, y: 0, width: 720, height: 320).fill()
-        let states: [(String, Bool, Bool)] = [("Normal", false, false), ("Blocked", true, false), ("Unknown", false, true)]
+        NSRect(x: 0, y: 0, width: width, height: 264).fill()
+        NSColor(calibratedRed: 0.13, green: 0.17, blue: 0.23, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: width, height: 108).fill()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: NSColor.black
+        ]
         for (index, state) in states.enumerated() {
-            let x = CGFloat(index * 240)
-            (state.0 as NSString).draw(at: CGPoint(x: x + 82, y: 270), withAttributes: [
-                .font: NSFont.systemFont(ofSize: 18, weight: .medium), .foregroundColor: NSColor.black
-            ])
-            NSColor(calibratedRed: 0.13, green: 0.17, blue: 0.23, alpha: 1).setFill()
-            NSRect(x: x + 20, y: 142, width: 200, height: 110).fill()
-            for (color, y) in [(NSColor.white, CGFloat(158)), (NSColor.black, CGFloat(30))] {
-                SleepSwitchIcon.image(size: 72, blocked: state.1, unknown: state.2, color: color, template: false)
-                    .draw(in: NSRect(x: x + 60, y: y, width: 72, height: 72))
-                SleepSwitchIcon.image(size: 18, blocked: state.1, unknown: state.2, color: color, template: false)
-                    .draw(in: NSRect(x: x + 166, y: y + 27, width: 18, height: 18))
+            let (label, icon) = state
+            let x = CGFloat(index * 180)
+            let title = label as NSString
+            let titleX = x + 90 - title.size(withAttributes: attributes).width / 2
+            title.draw(at: CGPoint(x: titleX, y: 223), withAttributes: attributes)
+            for (color, y) in [(NSColor.white, CGFloat(18)), (NSColor.black, CGFloat(126))] {
+                icon.image(size: 72, color: color, template: false)
+                    .draw(in: NSRect(x: x + 33, y: y, width: 72, height: 72))
+                icon.image(color: color, template: false)
+                    .draw(in: NSRect(x: x + 129, y: y + 27, width: 18, height: 18))
             }
         }
         return bitmap.representation(using: .png, properties: [:])!

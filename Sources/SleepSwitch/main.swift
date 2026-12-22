@@ -85,26 +85,33 @@ private final class SleepPowerController {
 }
 
 @MainActor
-private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSGestureRecognizerDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let iconAnimator = SleepIconAnimator()
     private let menu = NSMenu()
     private let statusMenuItem = NSMenuItem(title: "Checking sleep status...", action: nil, keyEquivalent: "")
     private let toggleMenuItem = NSMenuItem(title: "Toggle Sleep Blocker", action: #selector(toggleSleepBlocked), keyEquivalent: "s")
+    private let reminderMenuItem = NSMenuItem(title: "Remind Me in an Hour", action: #selector(toggleReminder), keyEquivalent: "")
     private let controller = SleepPowerController()
 
+    private var reminder = SleepReminder()
+    private var reminderTimer: Timer?
     private var hotKeyRef: EventHotKeyRef?
     private var isChanging = false
-    private var lastStatus: SleepStatus = .unknown("App has not checked yet.")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureStatusItem()
         configureMenu()
         registerHotKey()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(didWake(_:)), name: NSWorkspace.didWakeNotification, object: nil
+        )
         refreshStatus()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        reminderTimer?.invalidate()
         if let hotKeyRef {
             UnregisterEventHotKey(hotKeyRef)
         }
@@ -115,9 +122,33 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
     }
 
     private func configureStatusItem() {
-        statusItem.button?.image = makeIcon(blocked: false, unknown: true)
         statusItem.button?.imagePosition = .imageOnly
-        statusItem.button?.toolTip = "SleepSwitch"
+        let quickToggle = NSClickGestureRecognizer(target: self, action: #selector(toggleSleepBlocked))
+        quickToggle.delegate = self
+        statusItem.button?.addGestureRecognizer(quickToggle)
+        setIcon(.checking, label: "Checking sleep status…")
+    }
+
+    // Decline ordinary clicks on mouse-down so AppKit can track the menu immediately.
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
+        event.type == .leftMouseDown &&
+            event.modifierFlags.intersection([.option, .command, .control, .shift, .function]) == .option
+    }
+
+    private func setIcon(_ icon: SleepSwitchIcon, label: String, detail: String? = nil) {
+        guard let button = statusItem.button else { return }
+        iconAnimator.show(icon, on: button)
+        let title = "SleepSwitch — \(label)"
+        let hint: String?
+        switch icon {
+        case .normal: hint = "Option-click to block sleep."
+        case .blocked: hint = "Option-click to restore normal sleep."
+        case .checking, .unknown: hint = nil
+        }
+        let help = [hint, detail].compactMap { $0 }.joined(separator: "\n")
+        button.toolTip = help.isEmpty ? title : title + "\n" + help
+        button.setAccessibilityLabel(title)
+        button.setAccessibilityHelp(help.isEmpty ? nil : help)
     }
 
     private func configureMenu() {
@@ -125,6 +156,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
 
         toggleMenuItem.target = self
         toggleMenuItem.keyEquivalentModifierMask = [.control, .option, .command]
+        reminderMenuItem.target = self
         menu.autoenablesItems = false
 
         // Status refreshes automatically in menuWillOpen, so no manual
@@ -133,6 +165,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         menu.addItem(statusMenuItem)
         menu.addItem(.separator())
         menu.addItem(toggleMenuItem)
+        menu.addItem(reminderMenuItem)
         menu.addItem(.separator())
         let aboutItem = NSMenuItem(title: "About SleepSwitch", action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
@@ -142,76 +175,106 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         statusItem.menu = menu
     }
 
-    @objc private func refreshStatus() {
+    @objc private func didWake(_ notification: Notification) {
+        refreshStatus()
+    }
+
+    private func refreshStatus() {
         guard !isChanging else { return }
-        lastStatus = controller.readStatus()
-        renderStatus()
+        renderStatus(controller.readStatus())
+    }
+
+    @objc private func toggleReminder() {
+        guard !isChanging else { return }
+        let status = controller.readStatus()
+        if reminder.deadline == nil {
+            reminder.schedule(if: status)
+        } else {
+            reminder.cancel()
+        }
+        renderStatus(status)
+    }
+
+    @objc private func reminderFired(_ timer: Timer) {
+        reminderTimer = nil
+        refreshStatus()
+    }
+
+    private func updateReminder(for status: SleepStatus) {
+        let shouldRemind = reminder.shouldRemind(for: status)
+        reminderMenuItem.isEnabled = !isChanging
+        reminderMenuItem.isHidden = !status.isBlocked && reminder.deadline == nil
+
+        if let deadline = reminder.deadline {
+            let time = deadline.formatted(date: .omitted, time: .shortened)
+            reminderMenuItem.title = "Cancel Reminder (\(time))"
+            guard reminderTimer == nil else { return }
+            let timer = Timer(fireAt: deadline, interval: 0, target: self, selector: #selector(reminderFired(_:)),
+                              userInfo: nil, repeats: false)
+            RunLoop.main.add(timer, forMode: .default)
+            reminderTimer = timer
+            return
+        }
+
+        reminderTimer?.invalidate()
+        reminderTimer = nil
+        reminderMenuItem.title = "Remind Me in an Hour"
+        if shouldRemind {
+            NSApp.activate(ignoringOtherApps: true)
+            showAlert(
+                title: "Sleep is still blocked",
+                body: "To allow your Mac to sleep, choose Restore Normal Sleep in the SleepSwitch menu.",
+                style: .informational
+            )
+        }
     }
 
     @objc private func toggleSleepBlocked() {
         guard !isChanging else { return }
 
         let currentStatus = controller.readStatus()
-        lastStatus = currentStatus
         if case .unknown(let message) = currentStatus {
-            renderStatus()
+            renderStatus(currentStatus)
             showAlert(title: "Sleep status unavailable", body: message)
             return
         }
         let shouldBlock = !currentStatus.isBlocked
+        // A fresh block must not inherit a reminder after an external restore.
+        if currentStatus == .normal { reminder.cancel() }
 
-        setChanging(true, targetBlocked: shouldBlock)
+        isChanging = true
+        toggleMenuItem.isEnabled = false
+        reminderMenuItem.isEnabled = false
+        let action = shouldBlock ? "Blocking sleep…" : "Restoring normal sleep…"
+        statusMenuItem.title = action
+        toggleMenuItem.title = "Waiting for admin confirmation…"
+        setIcon(.checking, label: action)
 
         let result = controller.setSleepBlocked(shouldBlock)
-        setChanging(false, targetBlocked: shouldBlock)
-
-        switch result {
-        case .success:
-            lastStatus = controller.readStatus()
-            renderStatus()
-        case .failure(let message):
-            lastStatus = controller.readStatus()
-            renderStatus()
+        isChanging = false
+        refreshStatus()
+        if case .failure(let message) = result {
             showAlert(title: "SleepSwitch could not toggle sleep", body: message)
         }
     }
 
-    private func setChanging(_ changing: Bool, targetBlocked: Bool) {
-        isChanging = changing
-        toggleMenuItem.isEnabled = !changing
+    private func renderStatus(_ status: SleepStatus) {
+        statusMenuItem.title = status.menuTitle
+        toggleMenuItem.isEnabled = !isChanging
 
-        if changing {
-            statusMenuItem.title = targetBlocked ? "Blocking sleep..." : "Restoring normal sleep..."
-            toggleMenuItem.title = "Waiting for admin confirmation..."
-            statusItem.button?.image = makeIcon(blocked: targetBlocked, unknown: true)
-            statusItem.button?.toolTip = "SleepSwitch is updating pmset"
-        } else {
-            renderStatus()
-        }
-    }
-
-    private func renderStatus() {
-        statusMenuItem.title = lastStatus.menuTitle
-
-        switch lastStatus {
+        switch status {
         case .blocked:
             toggleMenuItem.title = "Restore Normal Sleep"
-            statusItem.button?.image = makeIcon(blocked: true, unknown: false)
-            statusItem.button?.toolTip = "Sleep blocked system-wide; the setting persists after quitting"
+            setIcon(.blocked, label: "Sleep blocked", detail: "Sleep stays blocked after you quit SleepSwitch.")
         case .normal:
             toggleMenuItem.title = "Block Sleep"
-            statusItem.button?.image = makeIcon(blocked: false, unknown: false)
-            statusItem.button?.toolTip = "Sleep normal: close-lid sleep is allowed"
+            setIcon(.normal, label: "Sleep allowed")
         case .unknown(let message):
             toggleMenuItem.title = "Sleep Status Unavailable"
-            statusItem.button?.image = makeIcon(blocked: false, unknown: true)
-            statusItem.button?.toolTip = "Sleep status unknown: \(message)"
-        }
-        if case .unknown = lastStatus {
+            setIcon(.unknown, label: "Sleep status unavailable", detail: message)
             toggleMenuItem.isEnabled = false
-        } else {
-            toggleMenuItem.isEnabled = !isChanging
         }
+        updateReminder(for: status)
     }
 
     @objc private func showAbout() {
@@ -249,16 +312,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         }
     }
 
-    private func showAlert(title: String, body: String) {
+    private func showAlert(title: String, body: String, style: NSAlert.Style = .warning) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = body
-        alert.alertStyle = .warning
+        alert.alertStyle = style
+        alert.addButton(withTitle: "OK")
         alert.runModal()
-    }
-
-    private func makeIcon(blocked: Bool, unknown: Bool) -> NSImage {
-        SleepSwitchIcon.image(size: 18, blocked: blocked, unknown: unknown)
     }
 
     private static weak var current: AppDelegate?

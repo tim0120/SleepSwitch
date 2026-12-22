@@ -6,10 +6,16 @@ macOS 14 Sonoma or later, Apple Silicon or Intel.
 
 INSTALL
 1. Drag SleepSwitch.app into Applications (or your personal Applications folder).
-2. Open SleepSwitch. It appears as a moon icon in the menu bar, without a Dock icon.
+2. Open SleepSwitch. A small computer appears in the menu bar. A solid screen
+   with open eyes means sleep is blocked. An outline with closed eyes means
+   sleep is allowed. Hover over the icon to read the setting.
 3. Click Block Sleep to disable system sleep, including lid-triggered sleep on
    supported Macs. Click Restore Normal Sleep to allow sleep again.
-   Control-Option-Command-S is the global keyboard shortcut.
+   Option-click the computer to toggle directly. Control-Option-Command-S
+   is the global keyboard shortcut.
+4. While sleep is blocked, choose Remind Me in an Hour for a one-time alert.
+   Keep SleepSwitch running. It checks again before showing the alert and
+   leaves the setting alone. Choose Cancel Reminder to cancel it early.
 
 The release page states whether the download is Developer ID signed and notarized.
 For an unnotarized download, macOS may block the first launch. If you trust this

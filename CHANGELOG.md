@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3 — 2026-12-21
+
+- Replaced the moon and slash with a computer that opens its eyes when sleep is blocked and closes them when sleep is allowed.
+- Option-click the computer to toggle sleep blocking directly. A regular click opens the menu.
+- Choose **Remind Me in an Hour** for a single alert if sleep is still blocked. The reminder never changes the setting.
+- The face stays visible while a change is pending and blinks once when confirmed. Reduce Motion keeps changes instant.
+- Added distinct indicators for the initial check and unavailable settings, plus clearer tooltips and VoiceOver labels.
+- The menu bar icon refreshes when the Mac wakes.
+
 ## 0.2.2 — 2026-10-07
 
 - Centered the crescent itself across the app, repository, and menu bar icons.
