@@ -85,7 +85,7 @@ private final class SleepPowerController {
 }
 
 @MainActor
-private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSGestureRecognizerDelegate {
+private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let iconAnimator = SleepIconAnimator()
     private let menu = NSMenu()
@@ -123,16 +123,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
 
     private func configureStatusItem() {
         statusItem.button?.imagePosition = .imageOnly
-        let quickToggle = NSClickGestureRecognizer(target: self, action: #selector(toggleSleepBlocked))
-        quickToggle.delegate = self
-        statusItem.button?.addGestureRecognizer(quickToggle)
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked)
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         setIcon(.checking, label: "Checking sleep status…")
     }
 
-    // Decline ordinary clicks on mouse-down so AppKit can track the menu immediately.
-    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
-        event.type == .leftMouseDown &&
-            event.modifierFlags.intersection([.option, .command, .control, .shift, .function]) == .option
+    @objc private func statusItemClicked() {
+        StatusItemClick.handle(statusItem, menu: menu, toggle: toggleSleepBlocked)
     }
 
     private func setIcon(_ icon: SleepSwitchIcon, label: String, detail: String? = nil) {
@@ -171,8 +169,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         aboutItem.target = self
         menu.addItem(aboutItem)
         menu.addItem(NSMenuItem(title: "Quit SleepSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-
-        statusItem.menu = menu
     }
 
     @objc private func didWake(_ notification: Notification) {

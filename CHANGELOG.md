@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 — 2026-12-21
+
+- Fixed Option-click on macOS 27 when the menu bar forwards a click without its modifier keys. Regular clicks still open the menu.
+
 ## 0.2.3 — 2026-12-21
 
 - Replaced the moon and slash with a computer that opens its eyes when sleep is blocked and closes them when sleep is allowed.
